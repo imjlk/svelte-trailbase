@@ -1,21 +1,54 @@
 import type { Client, FilterOrComposite, Event } from 'trailbase';
 import { untrack } from 'svelte';
 
+/**
+ * Configuration options for TrailBase subscription
+ */
 export interface SubscriptionOptions {
+	/** TrailBase client instance */
 	client: Client | null;
+	/** Name of the table to subscribe to */
 	tableName: string;
+	/** Optional server-side filters for subscription */
 	filters?: FilterOrComposite[];
+	/** Enable automatic reconnection on connection loss (default: false) */
 	autoReconnect?: boolean;
+	/** Maximum number of reconnection attempts (default: 3) */
 	maxRetries?: number;
+	/** Initial retry delay in milliseconds (default: 1000) */
 	retryDelayMs?: number;
+	/** Maximum retry delay in milliseconds (default: 10000) */
 	maxRetryDelayMs?: number;
+	/** Enable debug logging (default: false) */
 	verbose?: boolean;
+	/** Callback fired on subscription events (Insert, Update, Delete) */
 	onUpdate?: (event: Event) => void;
+	/** Callback fired on subscription errors */
 	onError?: (error: Error) => void;
 }
 
 /**
- * TrailBase subscription state using Svelte 5 runes
+ * TrailBase subscription state management using Svelte 5 runes.
+ *
+ * Provides reactive real-time subscription to TrailBase tables with automatic
+ * reconnection, exponential backoff, and error handling.
+ *
+ * @template T - The type of records in the subscribed table
+ *
+ * @example
+ * ```ts
+ * const subscription = new TrailBaseSubscription<Todo>({
+ *   client,
+ *   tableName: 'todos',
+ *   autoReconnect: true,
+ *   onUpdate: (event) => {
+ *     if ('Insert' in event) console.log('New:', event.Insert);
+ *   }
+ * });
+ *
+ * // Reactive state
+ * const isConnected = $derived(subscription.connected);
+ * ```
  */
 export class TrailBaseSubscription<T = any> {
 	// Reactive state using $state rune
@@ -28,10 +61,15 @@ export class TrailBaseSubscription<T = any> {
 	private _reconnectTimeout: number | null = null;
 
 	// Derived state using $derived rune
+	/** Whether the subscription is currently connected and active */
 	readonly connected = $derived(this._subscription !== null && this._reader !== null);
+	/** Current number of reconnection attempts */
 	readonly retryCount = $derived(this._retryCount);
+	/** Last received subscription event */
 	readonly lastEvent = $derived(this._lastEvent);
+	/** Data from the last event (Insert/Update/Delete payload) */
 	readonly lastEventData = $derived(this._lastEventData);
+	/** Type of the last event ('Insert', 'Update', 'Delete', or 'Error') */
 	readonly eventType = $derived(this._eventType);
 
 	private readonly client: Client | null;
@@ -70,6 +108,10 @@ export class TrailBaseSubscription<T = any> {
 		}
 	}
 
+	/**
+	 * Establish connection to TrailBase subscription stream.
+	 * Automatically cleans up any existing connection before connecting.
+	 */
 	async connect() {
 		if (!this.client) {
 			this.log('Client not provided, skipping subscription');
@@ -171,6 +213,10 @@ export class TrailBaseSubscription<T = any> {
 		this._reconnectTimeout = window.setTimeout(() => this.connect(), delay);
 	}
 
+	/**
+	 * Disconnect from the subscription stream and cancel any pending reconnection attempts.
+	 * Safe to call multiple times.
+	 */
 	async disconnect() {
 		untrack(() => {
 			if (this._reconnectTimeout) {

@@ -5,11 +5,13 @@ Reactive TrailBase components and utilities for Svelte 5, featuring real-time su
 ## Features
 
 - 🔄 **Real-time Subscriptions** - Automatically sync data changes across clients
-- ⚡ **Optimistic Updates** - Instant UI feedback (configurable per operation)
+- ⚡ **Optimistic Updates** - Instant UI feedback with automatic rollback on errors
 - 🎯 **Type-Safe** - Full TypeScript support with generics
 - 🎨 **Svelte 5 Runes** - Built with `$state`, `$derived`, and `$effect`
 - 🧩 **Composable** - Use as components or class instances
 - 🔌 **Auto-Reconnect** - Robust connection handling with exponential backoff
+- 📊 **Loading States** - Granular loading indicators for all operations
+- 🛡️ **Error Handling** - Automatic rollback with error cause chains
 
 ## Installation
 
@@ -32,9 +34,11 @@ bun add svelte-trailbase
 
 ```typescript
 // src/lib/trailbase.ts
-import { Client } from 'trailbase';
+import { createTrailBaseClient } from 'svelte-trailbase';
 
-export const client = new Client('http://localhost:4000');
+export const client = createTrailBaseClient({
+  url: 'http://localhost:4000'
+});
 ```
 
 ### 2. Basic Usage
@@ -55,8 +59,8 @@ export const client = new Client('http://localhost:4000');
   {client}
   tableName="todos"
 >
-  {#snippet children({ records, create, update, deleteRecord })}
-    <h1>Todos</h1>
+  {#snippet children({ records, create, update, deleteRecord, isLoading })}
+    <h1>Todos {#if isLoading}⏳{/if}</h1>
 
     {#each records as todo}
       <div>
@@ -129,6 +133,13 @@ The `children` snippet receives an object with:
   isSubscribed: boolean;          // Real-time subscription active
   status: string;                 // Connection status text
   lastUpdate: string;             // ISO timestamp of last update
+
+  // Loading States
+  isLoading: boolean;             // Any operation in progress
+  isFetching: boolean;            // Fetching records
+  isCreating: boolean;            // Creating record
+  isUpdating: boolean;            // Updating record
+  isDeleting: boolean;            // Deleting record
 
   // Actions
   refresh: () => Promise<void>;
@@ -308,6 +319,65 @@ Use TrailBase filters to reduce data transfer:
 </TrailBaseRecords>
 ```
 
+### Loading States
+
+```svelte
+<script lang="ts">
+  import { TrailBaseRecords } from 'svelte-trailbase';
+
+  interface Todo {
+    id: number;
+    title: string;
+  }
+</script>
+
+<TrailBaseRecords<Todo>
+  {client}
+  tableName="todos"
+>
+  {#snippet children({
+    records,
+    create,
+    update,
+    deleteRecord,
+    isLoading,
+    isFetching,
+    isCreating,
+    isUpdating,
+    isDeleting
+  })}
+    <div class="header">
+      <h1>Todos</h1>
+      {#if isFetching}
+        <span>🔄 Loading...</span>
+      {:else if isCreating}
+        <span>➕ Creating...</span>
+      {:else if isUpdating}
+        <span>✏️ Updating...</span>
+      {:else if isDeleting}
+        <span>🗑️ Deleting...</span>
+      {/if}
+    </div>
+
+    {#each records as todo}
+      <div class:opacity-50={isLoading}>
+        <span>{todo.title}</span>
+        <button onclick={() => update(todo.id, { title: 'Updated' })} disabled={isUpdating}>
+          Edit
+        </button>
+        <button onclick={() => deleteRecord(todo.id)} disabled={isDeleting}>
+          Delete
+        </button>
+      </div>
+    {/each}
+
+    <button onclick={() => create({ title: 'New' })} disabled={isCreating}>
+      Add Todo
+    </button>
+  {/snippet}
+</TrailBaseRecords>
+```
+
 ### Event Callbacks
 
 ```svelte
@@ -353,12 +423,14 @@ For direct control over subscriptions without the component wrapper:
 
 ```svelte
 <script lang="ts">
-  import { TrailBaseSubscription } from 'svelte-trailbase';
+  import { TrailBaseSubscription, createTrailBaseClient } from 'svelte-trailbase';
 
   interface Todo {
     id: number;
     title: string;
   }
+
+  const client = createTrailBaseClient({ url: 'http://localhost:4000' });
 
   const subscription = new TrailBaseSubscription<Todo>({
     client,
@@ -432,12 +504,20 @@ export interface TodoSelect {
 <script lang="ts">
   import type { TodoSelect } from '$lib/types';
   import { TrailBaseRecords } from 'svelte-trailbase';
+  import { client } from '$lib/trailbase';
 </script>
 
 <TrailBaseRecords<TodoSelect>
+  {client}
   tableName="todos"
-  {/* Fully typed! */}
-/>
+>
+  {#snippet children({ records })}
+    <!-- Fully typed! -->
+    {#each records as todo}
+      <div>{todo.title}</div>
+    {/each}
+  {/snippet}
+</TrailBaseRecords>
 ```
 
 ### Custom Types
@@ -452,9 +532,15 @@ interface CustomTodo {
 
 ```svelte
 <TrailBaseRecords<CustomTodo>
+  {client}
   tableName="todos"
-  {/* ... */}
-/>
+>
+  {#snippet children({ records })}
+    {#each records as todo}
+      <div>{todo.title}</div>
+    {/each}
+  {/snippet}
+</TrailBaseRecords>
 ```
 
 ## Best Practices
@@ -465,14 +551,24 @@ interface CustomTodo {
 
 ```svelte
 <TrailBaseRecords
+  {client}
+  tableName="items"
   subscriptionFilters={[{ field: 'status', op: 'Eq', value: 'active' }]}
-/>
+>
+  {#snippet children({ records })}
+    {#each records as item}
+      <div>{item.name}</div>
+    {/each}
+  {/snippet}
+</TrailBaseRecords>
 ```
 
 **Use transform for computed values:**
 
 ```svelte
 <TrailBaseRecords
+  {client}
+  tableName="items"
   transform={(records) => records.filter(r => r.active).length}
 >
   {#snippet children({ transformedData })}
@@ -485,8 +581,18 @@ interface CustomTodo {
 
 ```svelte
 <TrailBaseRecords
+  {client}
+  tableName="todos"
   optimisticUpdate={true}  <!-- Instant feedback -->
-/>
+>
+  {#snippet children({ records, update })}
+    {#each records as todo}
+      <button onclick={() => update(todo.id, { completed: true })}>
+        Complete
+      </button>
+    {/each}
+  {/snippet}
+</TrailBaseRecords>
 ```
 
 ### ❌ AVOID
@@ -494,10 +600,16 @@ interface CustomTodo {
 **Client-side filtering for large datasets:**
 
 ```svelte
-<!-- Inefficient: fetches all, filters in browser -->
+<!-- ❌ Inefficient: fetches all, filters in browser -->
 <TrailBaseRecords
+  {client}
+  tableName="items"
   filter={(r) => r.user_id === currentUserId}
-/>
+>
+  {#snippet children({ records })}
+    <!-- ... -->
+  {/snippet}
+</TrailBaseRecords>
 ```
 
 **Computing in templates:**
@@ -510,8 +622,16 @@ interface CustomTodo {
 **Disabling subscriptions for "performance":**
 
 ```svelte
-<!-- You lose real-time updates! -->
-<TrailBaseRecords enableSubscription={false} />
+<!-- ❌ You lose real-time updates! -->
+<TrailBaseRecords
+  {client}
+  tableName="items"
+  enableSubscription={false}
+>
+  {#snippet children({ records })}
+    <!-- ... -->
+  {/snippet}
+</TrailBaseRecords>
 ```
 
 ## Troubleshooting
@@ -521,7 +641,15 @@ interface CustomTodo {
 **Enable verbose logging:**
 
 ```svelte
-<TrailBaseRecords verbose={true} />
+<TrailBaseRecords
+  {client}
+  tableName="items"
+  verbose={true}
+>
+  {#snippet children({ records })}
+    <!-- ... -->
+  {/snippet}
+</TrailBaseRecords>
 ```
 
 Check console for:
@@ -540,30 +668,64 @@ Check console for:
 
 ### TypeScript Errors
 
-```typescript
-// Use type assertions for complex transforms
+```svelte
+<!-- Use type assertions for complex transforms -->
 <TrailBaseRecords<Todo, ComplexType>
+  {client}
+  tableName="todos"
   transform={(records) => transformFunction(records) as ComplexType}
-/>
+>
+  {#snippet children({ transformedData })}
+    <!-- transformedData is typed as ComplexType -->
+  {/snippet}
+</TrailBaseRecords>
 ```
 
 ## How It Works
 
-### Optimistic Updates
+### Optimistic Updates with Rollback
 
 When `optimisticCreate={true}` (default):
 
 1. User calls `create({ title: 'Test' })`
-2. **Immediately** added to local `records` state
+2. **Immediately** added to local `records` state with temp ID
 3. Server request sent asynchronously
-4. Subscription event arrives → deduplicated (no duplicate)
+4. On **success**: Temp ID replaced with real server ID
+5. On **error**: Temp record removed (automatic rollback ✅)
 
-When `optimisticCreate={false}`:
+When `optimisticUpdate={true}` (default):
 
-1. User calls `create({ title: 'Test' })`
-2. Server request sent
-3. **Wait** for subscription Insert event
-4. Then added to `records` state
+1. User calls `update(id, { title: 'Updated' })`
+2. **Immediately** updates local `records` state
+3. Server request sent asynchronously
+4. On **success**: Update confirmed
+5. On **error**: Reverts to original state (automatic rollback ✅)
+
+When `optimisticDelete={true}` (default):
+
+1. User calls `deleteRecord(id)`
+2. **Immediately** removes from local `records` state
+3. Server request sent asynchronously
+4. On **success**: Deletion confirmed
+5. On **error**: Record restored (automatic rollback ✅)
+
+**Error Handling Example:**
+
+```svelte
+<script lang="ts">
+  async function handleCreate() {
+    try {
+      // Optimistically adds with temp ID
+      await create({ title: 'Test' });
+      // Success: temp ID → real ID
+    } catch (error) {
+      // Error: temp record auto-removed
+      console.error('Create failed:', error);
+      alert('Failed to create todo');
+    }
+  }
+</script>
+```
 
 ### Deduplication
 
@@ -576,11 +738,12 @@ The library automatically prevents duplicates when using optimistic updates:
 </button>
 
 <!-- Flow:
-  1. Optimistically adds to records[]
-  2. Server creates record
-  3. Subscription sends Insert event
-  4. Event ignored (ID already exists)
-  5. No duplicate in UI ✅
+  1. Optimistically adds to records[] with temp_xyz ID
+  2. Server creates record, returns real ID (e.g., 42)
+  3. Temp record replaced with real ID
+  4. Subscription sends Insert event with ID 42
+  5. Event ignored (ID 42 already exists)
+  6. No duplicate in UI ✅
 -->
 ```
 
