@@ -11,12 +11,25 @@
  * @packageDocumentation
  */
 
+// Main component for managing records with subscriptions
+export { default as TrailBaseRecords } from './components/TrailBaseRecords.svelte';
+
 // Core subscription class for direct control
 export { TrailBaseSubscription } from './trailbase/subscription.svelte.js';
 export type { SubscriptionOptions } from './trailbase/subscription.svelte.js';
 
-// Main component for managing records with subscriptions
-export { default as TrailBaseRecords } from './components/TrailBaseRecords.svelte';
+// Composable hooks
+export { useTrailBaseRecords } from './hooks/useTrailBaseRecords.svelte.js';
+export { useSubscription } from './hooks/useSubscription.svelte.js';
 
-// TrailBase client utility
-export { createTrailBaseClient } from './trailbase.js';
+// TypeScript types
+export type {
+	BaseRecord,
+	FetchConfig,
+	SubscriptionConfig,
+	OptimisticConfig,
+	TransformConfig,
+	RecordsCallbacks,
+	RecordsAPI,
+	TrailBaseRecordsProps
+} from './types/trailbase.js';

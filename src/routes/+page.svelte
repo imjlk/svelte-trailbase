@@ -1,14 +1,14 @@
 <script lang="ts">
   import "../app.css";
-  import type { Client } from 'trailbase';
-  import { createTrailBaseClient } from '$lib/trailbase';
+  import { browser } from '$app/environment';
+  import { initClient, type Client } from 'trailbase';
   import ActiveUserTracker from '$lib/components/ActiveUserTracker.svelte';
 
   let client: Client | null = $state(null);
 
   // Initialize in browser only (skip SSR)
-  if (typeof window !== 'undefined') {
-    client = createTrailBaseClient({ url: 'http://localhost:4000' });
+  if (browser) {
+    client = initClient('http://localhost:4000');
   }
 </script>
 
@@ -17,7 +17,7 @@
 
   <div class="card">
     {#if client}
-      <ActiveUserTracker {client} verbose={true}>
+      <ActiveUserTracker {client}>
         {#snippet children({ activeCount, status, lastUpdate, refresh })}
           <h2>Active Users: {activeCount}</h2>
           <p>Status: {status}</p>

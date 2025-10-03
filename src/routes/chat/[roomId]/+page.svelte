@@ -1,7 +1,7 @@
 <script lang="ts">
 	import "../../../app.css";
-	import type { Client } from 'trailbase';
-	import { createTrailBaseClient } from '$lib/trailbase';
+	import { browser } from '$app/environment';
+	import { initClient, type Client } from 'trailbase';
 	import ChatRoom from '$lib/components/ChatRoom.svelte';
 	import { page } from '$app/state';
 	import { Input } from '$lib/components/ui/input';
@@ -14,8 +14,8 @@
 	let storedUsername = '';
 
 	// Initialize in browser only
-	if (typeof window !== 'undefined') {
-		client = createTrailBaseClient({ url: 'http://localhost:4000' });
+	if (browser) {
+		client = initClient('http://localhost:4000');
 
 		// Check for stored username
 		storedUsername = localStorage.getItem('chat_username') || '';
@@ -101,7 +101,7 @@
 
 			<!-- Chat -->
 			<div class="flex-1 overflow-hidden">
-				<ChatRoom {client} {roomId} {username} verbose={true} />
+				<ChatRoom {client} {roomId} {username} />
 			</div>
 		</div>
 	{/if}
