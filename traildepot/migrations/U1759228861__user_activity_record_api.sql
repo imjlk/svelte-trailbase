@@ -3,7 +3,7 @@
 -- Create a table for tracking user activity that follows Trailbase's record API requirements
 -- Trailbase record APIs require specific fields and types for full functionality
 CREATE TABLE IF NOT EXISTS user_activity (
-  id TEXT PRIMARY KEY,             -- Trailbase requires TEXT primary key for record APIs
+  id INTEGER PRIMARY KEY,             -- Trailbase requires TEXT primary key for record APIs
   user_id TEXT NOT NULL,           -- User identifier
   activity_type TEXT DEFAULT 'active',
   created_at INTEGER DEFAULT (strftime('%s', 'now')), -- Unix timestamp for efficiency
@@ -11,7 +11,7 @@ CREATE TABLE IF NOT EXISTS user_activity (
   ip_address TEXT,
   user_agent TEXT,
   metadata TEXT                    -- JSON data for additional info
-);
+) STRICT;
 
 -- Create indexes for efficient querying
 CREATE INDEX IF NOT EXISTS idx_user_activity_user_id ON user_activity (user_id);

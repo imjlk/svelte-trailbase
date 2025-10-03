@@ -27,4 +27,9 @@ record_apis: [{
   table_name: "user_activity"
   acl_world: [CREATE, READ, UPDATE, DELETE]
   enable_subscriptions: true
+}, {
+  name: "chat_messages"
+  table_name: "chat_messages"
+  acl_world: [CREATE, READ]
+  enable_subscriptions: true
 }]

@@ -123,10 +123,11 @@ export class TrailBaseSubscription<T = any> {
 
 		try {
 			this.log('Setting up subscription');
-			this.log('Filters:', this.filters);
+			console.log(`[TrailBaseSubscription:${this.tableName}] 🔍 Subscription filters:`, JSON.stringify(this.filters, null, 2));
 
 			const recordApi = this.client.records(this.tableName);
 			const subscribeOpts = this.filters.length > 0 ? { filters: this.filters } : {};
+			console.log(`[TrailBaseSubscription:${this.tableName}] 🔍 Subscribe options:`, JSON.stringify(subscribeOpts, null, 2));
 
 			const subscribePromise = recordApi.subscribeAll(subscribeOpts);
 			const timeoutPromise = new Promise<never>((_, reject) =>

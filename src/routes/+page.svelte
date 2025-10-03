@@ -1,4 +1,5 @@
 <script lang="ts">
+  import "../app.css";
   import type { Client } from 'trailbase';
   import { createTrailBaseClient } from '$lib/trailbase';
   import ActiveUserTracker from '$lib/components/ActiveUserTracker.svelte';

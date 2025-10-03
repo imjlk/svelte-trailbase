@@ -51,6 +51,8 @@
 		enableSubscription?: boolean;
 		/** Server-side filters for subscription (default: []) */
 		subscriptionFilters?: FilterOrComposite[];
+		/** Server-side filters for list() API calls (default: subscriptionFilters) */
+		fetchFilters?: FilterOrComposite[];
 		/** Auto-reconnect on connection loss (default: true) */
 		autoReconnect?: boolean;
 		/** Max reconnection attempts (default: 3) */
@@ -134,6 +136,7 @@
 		fetchOnSubscribe = false,
 		enableSubscription = true,
 		subscriptionFilters = [],
+		fetchFilters,
 		autoReconnect = true,
 		maxRetries = 3,
 		optimisticCreate = true,
@@ -150,6 +153,9 @@
 		children
 	}: Props<T, TTransformed> = $props();
 
+	// Use fetchFilters if provided, otherwise use subscriptionFilters
+	const listFilters = fetchFilters ?? subscriptionFilters;
+
 	// Local records state
 	let records = $state<T[]>([]);
 	let status = $state('Initializing...');
@@ -161,6 +167,11 @@
 	let isCreating = $state(false);
 	let isUpdating = $state(false);
 	let isDeleting = $state(false);
+
+	// Track recently created IDs to avoid duplicate subscription inserts
+	let recentlyCreatedIds = $state<Set<string | number>>(new Set());
+	// Track pending creates (optimistic updates waiting for server response)
+	let pendingCreates = $state<Map<string | number, boolean>>(new Map());
 
 	const log = (...args: any[]) => {
 		if (verbose) {
@@ -206,13 +217,13 @@
 	$effect(() => {
 		if (subscription?.connected) {
 			status = 'Subscribed';
-			log('Subscription established');
+			console.log(`[TrailBaseRecords:${tableName}] ✅ Subscription established and connected`);
 			if (fetchOnSubscribe) {
 				fetchRecords();
 			}
 		} else if (subscription && !subscription.connected) {
 			status = 'Disconnected';
-			log('Subscription closed');
+			console.log(`[TrailBaseRecords:${tableName}] ❌ Subscription disconnected`);
 		}
 	});
 
@@ -234,8 +245,13 @@
 		try {
 			status = 'Fetching...';
 			log('Fetching records...');
+			if (listFilters.length > 0) {
+				log('Using filters:', listFilters);
+			}
 
-			const response = await client.records(tableName).list();
+			const response = await client.records(tableName).list({
+				filters: listFilters.length > 0 ? listFilters : undefined
+			});
 			records = (response?.records || []) as T[];
 
 			lastUpdate = new Date().toISOString();
@@ -268,21 +284,33 @@
 		if (optimisticRecord) {
 			records = [...records, optimisticRecord];
 			lastUpdate = new Date().toISOString();
-			log('Optimistically added record with temp ID:', tempId);
+			console.log(`[TrailBaseRecords:${tableName}] ✅ Optimistically added record with temp ID:`, tempId, 'Total records:', records.length);
+			// Mark as pending to ignore subscription events
+			pendingCreates.set(tempId, true);
 		}
 
 		try {
 			log('Creating record:', data);
+
+			// Clear pending BEFORE the request so subscription events can process
+			if (optimisticRecord) {
+				pendingCreates.delete(tempId);
+			}
+
 			const id = await client.records(tableName).create(data);
 			log('Record created with ID:', id);
 
-			// Replace optimistic record with real one
+			// Replace temp record with real one
+			// Note: Subscription may not send Insert events for own changes in some configurations
 			if (optimisticRecord) {
-				const index = findRecordIndex(tempId);
-				if (index !== -1) {
-					records[index] = { ...data, id } as unknown as T;
-					records = [...records];
-					log('Replaced temp record with real ID:', id);
+				const tempIndex = records.findIndex((r) => getRecordId(r) === tempId);
+				if (tempIndex !== -1) {
+					log('Replacing temp record with real record:', id);
+					// Create real record with server ID
+					const realRecord = { ...data, id } as unknown as T;
+					records[tempIndex] = realRecord;
+					records = [...records]; // Trigger reactivity
+					console.log(`[TrailBaseRecords:${tableName}] ✅ Replaced temp with real record. Total records:`, records.length);
 				}
 			}
 
@@ -291,6 +319,7 @@
 			// Rollback optimistic update on error
 			if (optimisticRecord) {
 				records = records.filter((r) => getRecordId(r) !== tempId);
+				pendingCreates.delete(tempId);
 				log('Rolled back optimistic create due to error');
 			}
 			const err = new Error(
@@ -383,16 +412,37 @@
 
 	// Handle subscription events
 	function handleSubscriptionEvent(event: Event) {
-		log('Subscription event:', event);
+		console.log(`[TrailBaseRecords:${tableName}] 📨 Subscription event received:`, event);
 
 		if ('Insert' in event) {
 			const newRecord = event.Insert as T;
-			log('Insert event:', newRecord);
+			console.log(`[TrailBaseRecords:${tableName}] 📨 Insert event:`, newRecord);
 
-			if (!recordExists(getRecordId(newRecord))) {
-				records = [...records, newRecord];
-				lastUpdate = new Date().toISOString();
+			const recordId = getRecordId(newRecord);
+
+			// Skip if record already exists (avoid duplicates)
+			if (recordExists(recordId)) {
+				console.log(`[TrailBaseRecords:${tableName}] ⏭️ Skipping insert - record already exists:`, recordId);
+				return;
 			}
+
+			// Remove any temp records before adding the real one
+			const tempRecords = records.filter((r) => {
+				const id = getRecordId(r);
+				return typeof id === 'string' && id.startsWith('temp_');
+			});
+
+			if (tempRecords.length > 0) {
+				console.log(`[TrailBaseRecords:${tableName}] 🔄 Removing ${tempRecords.length} temp records, adding real record`);
+				records = records.filter((r) => {
+					const id = getRecordId(r);
+					return !(typeof id === 'string' && id.startsWith('temp_'));
+				});
+			}
+
+			records = [...records, newRecord];
+			lastUpdate = new Date().toISOString();
+			console.log(`[TrailBaseRecords:${tableName}] ✅ Added real record from subscription. Total records:`, records.length);
 
 			onInsert?.(newRecord);
 			onRecordsChange?.(records);
