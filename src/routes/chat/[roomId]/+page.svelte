@@ -3,7 +3,7 @@
 	import type { Client } from 'trailbase';
 	import { createTrailBaseClient } from '$lib/trailbase';
 	import ChatRoom from '$lib/components/ChatRoom.svelte';
-	import { page } from '$app/stores';
+	import { page } from '$app/state';
 	import { Input } from '$lib/components/ui/input';
 	import { Button } from '$lib/components/ui/button';
 	import { Card } from '$lib/components/ui/card';
@@ -26,7 +26,7 @@
 	}
 
 	// Get roomId from URL params
-	const roomId = $derived($page.params.roomId || 'general');
+	const roomId = $derived(page.params.roomId || 'general');
 
 	function setUsername() {
 		if (username.trim()) {

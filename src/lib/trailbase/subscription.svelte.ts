@@ -1,5 +1,6 @@
 import type { Client, FilterOrComposite, Event } from 'trailbase';
 import { untrack } from 'svelte';
+import { browser } from '$app/environment';
 
 /**
  * Configuration options for TrailBase subscription
@@ -96,7 +97,7 @@ export class TrailBaseSubscription<T = any> {
 		this.onError = options.onError;
 
 		// Auto-initialize in browser
-		if (typeof window !== 'undefined' && this.client) {
+		if (browser && this.client) {
 			this.log('Browser detected, setting up subscription');
 			this.connect();
 		}

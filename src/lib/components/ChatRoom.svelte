@@ -50,10 +50,30 @@
 		return a.created_at - b.created_at;
 	}
 
-	// Client-side filter for this room only
-	function filterByRoom(msg: ChatMessage): boolean {
-		return msg.room_id === roomId;
-	}
+	// Event callbacks for logging and debugging
+	const handleInsert = (record: ChatMessage) => {
+		if (verbose) {
+			console.log('[ChatRoom] New message inserted:', record.message);
+		}
+		// Could add toast notification here
+	};
+
+	const handleUpdate = (record: ChatMessage) => {
+		if (verbose) {
+			console.log('[ChatRoom] Message updated:', record.id);
+		}
+	};
+
+	const handleDelete = (record: ChatMessage) => {
+		if (verbose) {
+			console.log('[ChatRoom] Message deleted:', record.id);
+		}
+	};
+
+	const handleError = (error: Error) => {
+		console.error('[ChatRoom] Subscription error:', error);
+		// Could show error toast to user
+	};
 
 	// Handler for sending messages - use $derived to recreate when roomId changes
 	const createSendHandler = $derived((createFn: (data: Partial<ChatMessage>) => Promise<string | number>) => {
@@ -79,31 +99,33 @@
 	});
 </script>
 
-{#key roomId}
-	<TrailBaseRecords
-		{client}
-		tableName="chat_messages"
-		fetchOnMount={true}
-		enableSubscription={true}
-		subscriptionFilters={roomFilters}
-		fetchFilters={roomFilters}
-		optimisticCreate={true}
-		sort={sortByTime}
-		{verbose}
-	>
-		{#snippet children({ sortedRecords, create, isLoading, isCreating, status, isSubscribed })}
-			<ChatRoomView
-				{roomId}
-				{username}
-				{userId}
-				messages={sortedRecords}
-				{isLoading}
-				{isCreating}
-				{isSubscribed}
-				{status}
-				{verbose}
-				onSendMessage={createSendHandler(create)}
-			/>
-		{/snippet}
-	</TrailBaseRecords>
-{/key}
+<TrailBaseRecords
+	{client}
+	tableName="chat_messages"
+	fetch={{ onMount: true, filters: roomFilters }}
+	subscription={{ enabled: true, filters: roomFilters }}
+	optimistic={{ create: true }}
+	transforms={{ sort: sortByTime }}
+	callbacks={{
+		onInsert: handleInsert,
+		onUpdate: handleUpdate,
+		onDelete: handleDelete,
+		onError: handleError
+	}}
+	{verbose}
+>
+	{#snippet children({ sortedRecords, create, isLoading, isCreating, status, isSubscribed })}
+		<ChatRoomView
+			{roomId}
+			{username}
+			{userId}
+			messages={sortedRecords}
+			{isLoading}
+			{isCreating}
+			{isSubscribed}
+			{status}
+			{verbose}
+			onSendMessage={createSendHandler(create)}
+		/>
+	{/snippet}
+</TrailBaseRecords>

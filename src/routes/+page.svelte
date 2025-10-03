@@ -4,18 +4,7 @@
   import { createTrailBaseClient } from '$lib/trailbase';
   import ActiveUserTracker from '$lib/components/ActiveUserTracker.svelte';
 
-  interface UserActivityRecord {
-    id: string;
-    user_id: string;
-    created_at: number;
-    updated_at: number;
-    ip_address?: string | null;
-    user_agent?: string | null;
-    metadata?: any;
-  }
-
   let client: Client | null = $state(null);
-  let showRawExample = $state(false);
 
   // Initialize in browser only (skip SSR)
   if (typeof window !== 'undefined') {
@@ -28,7 +17,7 @@
 
   <div class="card">
     {#if client}
-      <ActiveUserTracker {client}>
+      <ActiveUserTracker {client} verbose={true}>
         {#snippet children({ activeCount, status, lastUpdate, refresh })}
           <h2>Active Users: {activeCount}</h2>
           <p>Status: {status}</p>
