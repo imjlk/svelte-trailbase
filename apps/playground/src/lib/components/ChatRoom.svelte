@@ -1,6 +1,6 @@
 <script lang="ts">
 	import type { Client, FilterOrComposite } from 'trailbase';
-	import TrailBaseRecords from './TrailBaseRecords.svelte';
+	import { TrailBaseRecords } from 'svelte-trailbase';
 	import ChatRoomView from './ChatRoomView.svelte';
 
 	interface ChatMessage {

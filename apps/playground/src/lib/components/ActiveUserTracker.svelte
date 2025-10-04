@@ -1,7 +1,7 @@
 <script lang="ts">
 	import type { Client } from 'trailbase';
 	import { browser } from '$app/environment';
-	import TrailBaseRecords from './TrailBaseRecords.svelte';
+	import { TrailBaseRecords } from 'svelte-trailbase';
 	import type { Snippet } from 'svelte';
 	import type { UserActivitySelect } from '../../types';
 
