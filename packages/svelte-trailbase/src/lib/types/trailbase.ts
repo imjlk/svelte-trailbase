@@ -120,8 +120,26 @@ export interface RecordsAPI<T extends BaseRecord, TTransformed = T[]> {
 
 /**
  * Props for TrailBaseRecords component with grouped configurations
+ *
  * @template T - The record type (should use auto-generated types from @types/index.d.ts)
  * @template TTransformed - The transformed data type (defaults to T[])
+ *
+ * @example
+ * ```svelte
+ * <TrailBaseRecords<Todo> {client} tableName="todos">
+ *   {#snippet children({ records, create, update, deleteRecord })}
+ *     {#each records as todo}
+ *       <div>
+ *         <span>{todo.title}</span>
+ *         <button onclick={() => deleteRecord(todo.id)}>Delete</button>
+ *       </div>
+ *     {/each}
+ *     <button onclick={() => create({ title: 'New Todo' })}>
+ *       Add Todo
+ *     </button>
+ *   {/snippet}
+ * </TrailBaseRecords>
+ * ```
  */
 export interface TrailBaseRecordsProps<T extends BaseRecord, TTransformed = T[]> {
 	/** TrailBase client instance */
@@ -149,13 +167,31 @@ export interface TrailBaseRecordsProps<T extends BaseRecord, TTransformed = T[]>
 
 /**
  * Options for creating a subscription hook
+ * @example
+ * ```typescript
+ * const { connected, reconnect } = useSubscription({
+ *   client: trailbaseClient,
+ *   tableName: 'todos',
+ *   config: {
+ *     enabled: true,
+ *     autoReconnect: true,
+ *     maxRetries: 5
+ *   }
+ * });
+ * ```
  */
 export interface UseSubscriptionOptions {
+	/** TrailBase client instance */
 	client: Client | null;
+	/** Name of the TrailBase table to subscribe to */
 	tableName: string;
+	/** Subscription configuration options */
 	config?: SubscriptionConfig;
+	/** Enable debug logging */
 	verbose?: boolean;
+	/** Callback fired when subscription receives events */
 	onUpdate?: (event: Event) => void;
+	/** Callback fired when subscription encounters errors */
 	onError?: (error: Error) => void;
 }
 

@@ -1,0 +1,15 @@
+{
+  "entryPoints": ["src/lib/index.ts"],
+  "out": "docs",
+  "plugin": ["typedoc-plugin-markdown"],
+  "readme": "none",
+  "includeVersion": true,
+  "sort": ["source-order"],
+  "categorizeByGroup": false,
+  "disableSources": false,
+  "sourceLinkTemplate": "https://github.com/imjlk/svelte-trailbase/blob/main/{path}#L{line}",
+  "excludeExternals": true,
+  "excludePrivate": true,
+  "excludeProtected": true,
+  "excludeInternal": true
+}
