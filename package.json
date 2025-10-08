@@ -11,6 +11,11 @@
     "build:lib": "bun --cwd packages/svelte-trailbase run package",
     "package": "bun run build:lib",
     "preview": "bun --cwd apps/playground preview",
-    "check": "bun --cwd packages/svelte-trailbase check && bun --cwd apps/playground check"
+    "check": "bun --cwd packages/svelte-trailbase check && bun --cwd apps/playground check",
+    "test": "bun --cwd packages/svelte-trailbase test",
+    "test:watch": "bun --cwd packages/svelte-trailbase test:watch",
+    "test:coverage": "bun --cwd packages/svelte-trailbase test:coverage",
+    "docs:api": "bun --cwd packages/svelte-trailbase docs:api",
+    "analyze": "bun --cwd packages/svelte-trailbase analyze"
   }
 }
