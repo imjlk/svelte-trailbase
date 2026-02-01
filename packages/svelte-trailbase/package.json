@@ -66,7 +66,7 @@
     "@types/bun": "latest",
     "esm-env": "^1.2.2",
     "publint": "^0.3.13",
-    "typedoc": "^0.26.11",
+    "typedoc": "^0.28.16",
     "typedoc-plugin-markdown": "^4.3.4",
     "svelte": "5.39.8",
     "svelte-check": "^4.3.2",
