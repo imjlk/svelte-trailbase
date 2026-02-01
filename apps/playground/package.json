@@ -4,7 +4,7 @@
   "type": "module",
   "dependencies": {
     "svelte-trailbase": "workspace:*",
-    "trailbase": "^0.7.4"
+    "trailbase": "^0.9.0"
   },
   "devDependencies": {
     "@lucide/svelte": "^0.544.0",
